@@ -1,9 +1,17 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 	<head>
 		<meta charset="utf-8">
-		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, viewport-fit=cover">
+		<meta name="theme-color" content="#2b1a0f">
 		<title>Warung Nusantara</title>
+		<!--
+			Cangkang HTML Warung Nusantara (versi web). Berdasarkan cangkang bawaan Godot 4.7
+			(logika pemuatan tidak diubah), ditambah:
+			- layar "Memuat game..." dengan persen dan MB, supaya pemain tidak mengira macet;
+			- ajakan memutar HP ke posisi mendatar (landscape) bila HP dipegang tegak;
+			- di Android/Chrome: sentuhan pertama mencoba layar penuh + kunci landscape.
+		-->
 		<style>
 html, body, #canvas {
 	margin: 0;
@@ -12,10 +20,11 @@ html, body, #canvas {
 }
 
 body {
-	color: white;
-	background-color: black;
+	color: #fff4e0;
+	background-color: #2b1a0f;
 	overflow: hidden;
 	touch-action: none;
+	font-family: 'Noto Sans', 'Segoe UI', Roboto, Arial, sans-serif;
 }
 
 #canvas {
@@ -26,68 +35,128 @@ body {
 	outline: none;
 }
 
-#status, #status-splash, #status-progress {
-	position: absolute;
-	left: 0;
-	right: 0;
-}
-
-#status, #status-splash {
-	top: 0;
-	bottom: 0;
-}
-
+/* ---------------- layar memuat ---------------- */
 #status {
-	background-color: #111317;
+	position: absolute;
+	inset: 0;
+	background: radial-gradient(ellipse at center, #4a2c1a 0%, #2b1a0f 70%);
 	display: flex;
 	flex-direction: column;
 	justify-content: center;
 	align-items: center;
+	gap: 14px;
+	padding: 24px;
+	box-sizing: border-box;
+	text-align: center;
 	visibility: hidden;
+	z-index: 2;
 }
 
-#status-splash {
-	max-height: 100%;
-	max-width: 100%;
-	margin: auto;
+#status-title {
+	font-size: clamp(26px, 6vw, 44px);
+	font-weight: 800;
+	color: #ffd43b;
+	letter-spacing: 0.5px;
+	text-shadow: 0 3px 0 #4a2c1a;
 }
 
-#status-splash.show-image--false {
-	display: none;
+#status-text {
+	font-size: clamp(16px, 3.6vw, 22px);
+	font-weight: 600;
 }
 
-#status-splash.fullsize--true {
+#status-bar {
+	width: min(420px, 80vw);
+	height: 14px;
+	border-radius: 7px;
+	background: rgba(255, 244, 224, 0.18);
+	overflow: hidden;
+}
+
+#status-bar-fill {
 	height: 100%;
-	width: 100%;
-	object-fit: contain;
+	width: 0%;
+	border-radius: 7px;
+	background: linear-gradient(90deg, #f08c00, #ffd43b);
+	transition: width 0.2s ease-out;
 }
 
-#status-splash.use-filter--false {
-	image-rendering: pixelated;
+#status-bar.indeterminate #status-bar-fill {
+	width: 35%;
+	animation: sweep 1.2s ease-in-out infinite;
 }
 
-#status-progress, #status-notice {
-	display: none;
+@keyframes sweep {
+	0% { transform: translateX(-100%); }
+	100% { transform: translateX(300%); }
 }
 
-#status-progress {
-	bottom: 10%;
-	width: 50%;
-	margin: 0 auto;
+#status-tip {
+	font-size: clamp(13px, 3vw, 16px);
+	color: #e9d8bd;
+	max-width: 520px;
+	line-height: 1.45;
 }
 
 #status-notice {
+	display: none;
 	background-color: #5b3943;
 	border-radius: 0.5rem;
 	border: 1px solid #9b3943;
 	color: #e0e0e0;
-	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
 	line-height: 1.3;
-	margin: 0 2rem;
-	overflow: hidden;
+	max-width: 520px;
 	padding: 1rem;
+}
+
+/* ---------------- ajakan memutar HP ---------------- */
+#rotate {
+	position: fixed;
+	inset: 0;
+	display: none;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	gap: 18px;
+	padding: 24px;
+	box-sizing: border-box;
 	text-align: center;
-	z-index: 1;
+	background: #2b1a0f;
+	z-index: 3;
+}
+
+/* Hanya di layar sentuh yang sedang tegak (HP/tablet). */
+@media (orientation: portrait) and (pointer: coarse) {
+	#rotate { display: flex; }
+}
+
+#rotate svg {
+	width: 96px;
+	height: 96px;
+	animation: tilt 2s ease-in-out infinite;
+}
+
+@keyframes tilt {
+	0%, 20% { transform: rotate(0deg); }
+	50%, 80% { transform: rotate(-90deg); }
+	100% { transform: rotate(0deg); }
+}
+
+#rotate-title {
+	font-size: 22px;
+	font-weight: 800;
+	color: #ffd43b;
+}
+
+#rotate-text {
+	font-size: 16px;
+	line-height: 1.45;
+	max-width: 320px;
+}
+
+#rotate-progress {
+	font-size: 14px;
+	color: #e9d8bd;
 }
 		</style>
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
@@ -96,17 +165,29 @@ body {
 	</head>
 	<body>
 		<canvas id="canvas">
-			Your browser does not support the canvas tag.
+			Browser ini tidak mendukung canvas.
 		</canvas>
 
 		<noscript>
-			Your browser does not support JavaScript.
+			Aktifkan JavaScript untuk memainkan Warung Nusantara.
 		</noscript>
 
 		<div id="status">
-			<img id="status-splash" class="show-image--false fullsize--true use-filter--true" src="index.png" alt="">
-			<progress id="status-progress"></progress>
+			<div id="status-title">Warung Nusantara</div>
+			<div id="status-text">Memuat game...</div>
+			<div id="status-bar" class="indeterminate"><div id="status-bar-fill"></div></div>
+			<div id="status-tip">Unduhan pertama cukup besar, jadi butuh waktu. Sebaiknya pakai Wi-Fi.<br>Setelah ini, membuka lagi jauh lebih cepat.</div>
 			<div id="status-notice"></div>
+		</div>
+
+		<div id="rotate">
+			<svg viewBox="0 0 64 64" aria-hidden="true">
+				<rect x="18" y="6" width="28" height="52" rx="5" fill="none" stroke="#fff4e0" stroke-width="4"/>
+				<circle cx="32" cy="50" r="2.5" fill="#fff4e0"/>
+			</svg>
+			<div id="rotate-title">Putar HP ke posisi mendatar</div>
+			<div id="rotate-text">Warung Nusantara dimainkan dalam posisi landscape. Matikan kunci rotasi layar bila HP tidak ikut berputar.</div>
+			<div id="rotate-progress"></div>
 		</div>
 
 		<script src="index.js"></script>
@@ -117,8 +198,12 @@ const engine = new Engine(GODOT_CONFIG);
 
 (function () {
 	const statusOverlay = document.getElementById('status');
-	const statusProgress = document.getElementById('status-progress');
+	const statusText = document.getElementById('status-text');
+	const statusBar = document.getElementById('status-bar');
+	const statusFill = document.getElementById('status-bar-fill');
+	const statusTip = document.getElementById('status-tip');
 	const statusNotice = document.getElementById('status-notice');
+	const rotateProgress = document.getElementById('rotate-progress');
 
 	let initializing = true;
 	let statusMode = '';
@@ -129,11 +214,15 @@ const engine = new Engine(GODOT_CONFIG);
 		}
 		if (mode === 'hidden') {
 			statusOverlay.remove();
+			rotateProgress.textContent = '';
 			initializing = false;
 			return;
 		}
 		statusOverlay.style.visibility = 'visible';
-		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
+		const progress = mode === 'progress';
+		statusText.style.display = progress ? 'block' : 'none';
+		statusBar.style.display = progress ? 'block' : 'none';
+		statusTip.style.display = progress ? 'block' : 'none';
 		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
 		statusMode = mode;
 	}
@@ -152,15 +241,49 @@ const engine = new Engine(GODOT_CONFIG);
 	function displayFailureNotice(err) {
 		console.error(err);
 		if (err instanceof Error) {
-			setStatusNotice(err.message);
+			setStatusNotice('Game gagal dimuat. Coba muat ulang halaman.\n' + err.message);
 		} else if (typeof err === 'string') {
 			setStatusNotice(err);
 		} else {
-			setStatusNotice('An unknown error occurred.');
+			setStatusNotice('Terjadi kesalahan. Coba muat ulang halaman.');
 		}
 		setStatusMode('notice');
 		initializing = false;
 	}
+
+	// Persen dan MB dari unduhan (onProgress Godot memberi byte yang sudah dimuat dan totalnya).
+	function showProgress(current, total) {
+		if (current > 0 && total > 0) {
+			const pct = Math.min(100, Math.floor(current * 100 / total));
+			const mb = (n) => (n / 1048576).toFixed(0);
+			statusBar.classList.remove('indeterminate');
+			statusFill.style.width = pct + '%';
+			statusText.textContent = pct >= 100 ? 'Menyiapkan warung...' : 'Memuat game... ' + pct + '% (' + mb(current) + ' / ' + mb(total) + ' MB)';
+			rotateProgress.textContent = pct >= 100 ? 'Menyiapkan warung...' : 'Memuat game... ' + pct + '%';
+		} else {
+			statusBar.classList.add('indeterminate');
+			statusText.textContent = 'Memuat game...';
+			rotateProgress.textContent = 'Memuat game...';
+		}
+	}
+
+	// Android/Chrome: sentuhan pertama mencoba layar penuh lalu mengunci posisi mendatar.
+	// iPhone/Safari tidak mengizinkan keduanya; di sana pemain cukup memutar HP (lihat #rotate).
+	function tryLandscape() {
+		const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+		if (!coarse) {
+			return;
+		}
+		const el = document.documentElement;
+		const fs = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : null;
+		Promise.resolve(fs).then(() => {
+			if (screen.orientation && screen.orientation.lock) {
+				return screen.orientation.lock('landscape');
+			}
+			return null;
+		}).catch(() => {});
+	}
+	document.addEventListener('pointerdown', tryLandscape, { once: true, capture: true });
 
 	const missing = Engine.getMissingFeatures({
 		threads: GODOT_THREADS_ENABLED,
@@ -194,21 +317,14 @@ const engine = new Engine(GODOT_CONFIG);
 			});
 		} else {
 			// Display the message as usual
-			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
+			const missingMsg = 'Browser ini belum bisa menjalankan game. Coba Chrome atau Firefox versi terbaru.\nFitur yang tidak ada:\n';
 			displayFailureNotice(missingMsg + missing.join('\n'));
 		}
 	} else {
 		setStatusMode('progress');
+		showProgress(0, 0);
 		engine.startGame({
-			'onProgress': function (current, total) {
-				if (current > 0 && total > 0) {
-					statusProgress.value = current;
-					statusProgress.max = total;
-				} else {
-					statusProgress.removeAttribute('value');
-					statusProgress.removeAttribute('max');
-				}
-			},
+			'onProgress': showProgress,
 		}).then(() => {
 			setStatusMode('hidden');
 		}, displayFailureNotice);
