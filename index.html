@@ -248,7 +248,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":50437920,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":50438416,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -323,23 +323,50 @@ const engine = new Engine(GODOT_CONFIG);
 		}
 	}
 
-	// Android/Chrome: sentuhan pertama mencoba layar penuh lalu mengunci posisi mendatar.
-	// iPhone/Safari tidak mengizinkan keduanya; di sana pemain cukup memutar HP (lihat #rotate).
+	// Android/Chrome: ketukan pertama meminta layar penuh, lalu posisi dikunci mendatar.
+	// Browser hanya mengizinkan layar penuh dari sentuhan yang SELESAI (touchend/click);
+	// pointerdown dari jari ditolak diam-diam. iPhone/Safari tidak mengizinkan sama sekali.
+	const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+	const fsSupported = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+	let fsDone = false;   // sekali berhasil; bila pemain keluar sendiri, pakai tombol Layar Penuh di menu
+
+	function isFullscreen() {
+		return !!(document.fullscreenElement || document.webkitFullscreenElement);
+	}
+
+	function lockLandscape() {
+		if (screen.orientation && screen.orientation.lock) {
+			screen.orientation.lock('landscape').catch(() => {});
+		}
+	}
+
+	function onFullscreenChange() {
+		if (isFullscreen()) {
+			fsDone = true;
+			lockLandscape();
+		}
+	}
+	document.addEventListener('fullscreenchange', onFullscreenChange);
+	document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+
 	function tryLandscape() {
-		const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-		if (!coarse) {
+		if (fsDone || !coarse || !fsSupported || isFullscreen()) {
 			return;
 		}
 		const el = document.documentElement;
-		const fs = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : null;
-		Promise.resolve(fs).then(() => {
-			if (screen.orientation && screen.orientation.lock) {
-				return screen.orientation.lock('landscape');
+		const req = el.requestFullscreen || el.webkitRequestFullscreen;
+		try {
+			const p = req.call(el, { navigationUI: 'hide' });
+			if (p && p.catch) {
+				p.catch(() => {});
 			}
-			return null;
-		}).catch(() => {});
+		} catch (e) {
+			// Ditolak browser: coba lagi pada ketukan berikutnya.
+		}
 	}
-	document.addEventListener('pointerdown', tryLandscape, { once: true, capture: true });
+	// Fase capture supaya jalan sebelum kanvas Godot menangani sentuhan.
+	document.addEventListener('touchend', tryLandscape, { capture: true, passive: true });
+	document.addEventListener('click', tryLandscape, { capture: true });
 
 	// iPhone/iPad di Safari biasa: halaman web tidak boleh layar penuh, jadi beri petunjuk
 	// "Tambahkan ke Layar Utama". Dibuka dari ikon Layar Utama = sudah tanpa bilah Safari.
@@ -352,8 +379,16 @@ const engine = new Engine(GODOT_CONFIG);
 	} catch (e) {
 		tipDismissed = false;
 	}
-	const showIOSTip = isIOS && !isStandalone && !tipDismissed;
+	// Android di browser bawaan aplikasi (Threads, Instagram, dll.): Fullscreen API tidak ada,
+	// jadi sarankan membuka di Chrome. Teks petunjuk diganti sesuai perangkat.
+	const noFullscreenAndroid = !isIOS && coarse && !fsSupported && !isStandalone;
+	const showIOSTip = (isIOS && !isStandalone || noFullscreenAndroid) && !tipDismissed;
 	const iosBanner = document.getElementById('ios-banner');
+	if (noFullscreenAndroid) {
+		const msg = 'Browser ini tidak bisa layar penuh. Ketuk <b>&#8942;</b> lalu <b>Buka di Chrome</b> untuk layar penuh.';
+		document.getElementById('ios-tip-loading').innerHTML = msg;
+		iosBanner.querySelector('span').innerHTML = msg;
+	}
 	if (showIOSTip) {
 		document.getElementById('ios-tip-loading').style.display = 'block';
 	}
