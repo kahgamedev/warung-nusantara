@@ -246,9 +246,42 @@ body {
 			<div id="rotate-progress"></div>
 		</div>
 
+		<script>
+// Analitik versi uji (GoatCounter: tanpa cookie, tanpa data pribadi). Kunjungan halaman
+// dihitung otomatis; game mengirim kejadian lewat window.wnEvent('nama-kejadian'),
+// mis. 'selesai-hari-03'. Kejadian sebelum skrip GoatCounter termuat diantrekan.
+// GoatCounter sendiri mengabaikan localhost, jadi uji lokal tidak ikut terhitung.
+(function () {
+	const queue = [];
+	function send(name) {
+		try {
+			window.goatcounter.count({ path: name, title: name, event: true });
+		} catch (e) {
+			// Diblokir pemblokir iklan / jaringan: abaikan, game tetap jalan.
+		}
+	}
+	window.wnEvent = function (name) {
+		if (window.goatcounter && window.goatcounter.count) {
+			send(name);
+		} else {
+			queue.push(name);
+		}
+	};
+	const s = document.createElement('script');
+	s.async = true;
+	s.src = 'https://gc.zgo.at/count.js';
+	s.setAttribute('data-goatcounter', 'https://warungnusantara.goatcounter.com/count');
+	s.onload = function () {
+		while (queue.length) {
+			send(queue.shift());
+		}
+	};
+	document.head.appendChild(s);
+}());
+		</script>
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":50438416,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":50440512,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -441,6 +474,7 @@ const engine = new Engine(GODOT_CONFIG);
 			});
 		} else {
 			// Display the message as usual
+			window.wnEvent('browser-tidak-didukung');
 			const missingMsg = 'Browser ini belum bisa menjalankan game. Coba Chrome atau Firefox versi terbaru.\nFitur yang tidak ada:\n';
 			displayFailureNotice(missingMsg + missing.join('\n'));
 		}
@@ -452,7 +486,11 @@ const engine = new Engine(GODOT_CONFIG);
 		}).then(() => {
 			setStatusMode('hidden');
 			showIOSBanner();
-		}, displayFailureNotice);
+			window.wnEvent('selesai-memuat');
+		}, (err) => {
+			window.wnEvent('gagal-memuat');
+			displayFailureNotice(err);
+		});
 	}
 }());
 		</script>
